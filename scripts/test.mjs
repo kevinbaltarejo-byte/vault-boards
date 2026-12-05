@@ -9,6 +9,7 @@ await esbuild.build({
 		'tests/paths.test.ts',
 		'tests/templates.test.ts',
 		'tests/touch.test.ts',
+		'tests/hotkeys.test.ts',
 	],
 	bundle: true,
 	platform: 'node',

@@ -1,5 +1,6 @@
 import { Notice, TextFileView, TFile, WorkspaceLeaf, normalizePath } from 'obsidian';
 import { type BoardsHost } from './host';
+import { commandIsAvailable, type BoardCommandScope } from './hotkeys';
 import {
 	CARD_COLORS,
 	CARD_DEFAULTS,
@@ -66,6 +67,7 @@ export class BoardView extends TextFileView {
 	private lift: { id: string; x: number; y: number } | null = null;
 	private viewportMoved = false;
 	private connectFrom: string | null = null;
+	private selectedId: string | null = null;
 	private pressTimer: number | null = null;
 	private readonly markerId = `vb-${createRandomId()}`;
 	private readonly unbind: Array<() => void> = [];
@@ -113,6 +115,7 @@ export class BoardView extends TextFileView {
 		this.board = parsed.board;
 		this.lift = null;
 		this.connectFrom = null;
+		this.selectedId = null;
 		this.viewportMoved = false;
 		this.gesture = idleGesture(parsed.board.viewport);
 		this.noteNavigation();
@@ -129,6 +132,7 @@ export class BoardView extends TextFileView {
 		this.board = null;
 		this.lift = null;
 		this.connectFrom = null;
+		this.selectedId = null;
 		this.cardEls.clear();
 		this.clearBindings();
 		this.contentEl.empty();
@@ -159,6 +163,68 @@ export class BoardView extends TextFileView {
 			console.error('Vault Boards could not save before closing', error);
 		}
 		await super.onClose();
+	}
+
+	commandEnabled(scope: BoardCommandScope): boolean {
+		return commandIsAvailable(scope, {
+			editable: this.canEdit(),
+			viewport: this.canUseViewport(),
+			selected: this.hasSelection(),
+			canGoBack: this.canGoBack(),
+			typing: this.typingInBoard(),
+		});
+	}
+
+	runCommand(id: string): void {
+		switch (id) {
+			case 'add-text-card':
+				void this.addCard('text');
+				return;
+			case 'add-todo':
+				void this.addCard('todo');
+				return;
+			case 'add-vault-note':
+				void this.addCard('note');
+				return;
+			case 'add-color-swatch':
+				void this.addCard('color');
+				return;
+			case 'add-image':
+				void this.addCard('image');
+				return;
+			case 'add-nested-board':
+				void this.addCard('board');
+				return;
+			case 'add-column':
+				void this.addCard('column');
+				return;
+			case 'connect-selected':
+				this.beginConnect();
+				return;
+			case 'delete-selected':
+				this.deleteSelected();
+				return;
+			case 'duplicate-selected':
+				this.duplicateSelected();
+				return;
+			case 'zoom-in':
+				this.zoomBy(1.2);
+				return;
+			case 'zoom-out':
+				this.zoomBy(1 / 1.2);
+				return;
+			case 'fit-board':
+				this.fit();
+				return;
+			case 'back-to-parent':
+				this.goBack();
+				return;
+			case 'save-board-as-template':
+				this.promptSaveTemplate();
+				return;
+			default:
+				return;
+		}
 	}
 
 	promptSaveTemplate(): void {
@@ -426,6 +492,9 @@ export class BoardView extends TextFileView {
 			el.classList.toggle('is-lifted', this.lift?.id === id || liftedChildren?.has(id) === true);
 			el.classList.toggle('is-drop', hover === id);
 			el.classList.toggle('is-connect', this.connectFrom === id);
+			el.classList.toggle('is-selected', this.selectedId === id);
+			if (this.selectedId === id) el.setAttr('aria-selected', 'true');
+			else el.removeAttribute('aria-selected');
 		}
 		this.paintArrows(rects);
 		if (this.emptyEl) this.emptyEl.style.display = this.board.cards.length === 0 ? 'flex' : 'none';
@@ -497,6 +566,8 @@ export class BoardView extends TextFileView {
 		if (!this.board || !this.viewportEl) return;
 		if (event.pointerType === 'mouse' && event.button !== 0) return;
 		const hit = this.hitFromEvent(event);
+		if (hit.cardId) this.selectedId = hit.cardId;
+		else if (!hit.interactive) this.selectedId = null;
 		const point = this.localPoint(event);
 		const origin = hit.cardId ? this.cardOrigin(hit.cardId) : undefined;
 		const result = gestureDown(this.gesture, { id: event.pointerId, ...point }, hit, this.board.viewport, origin);
@@ -697,6 +768,7 @@ export class BoardView extends TextFileView {
 			}
 		}
 		this.board = addCard(this.board, card);
+		this.selectedId = card.id;
 		this.touch(true, true);
 	}
 
@@ -748,6 +820,7 @@ export class BoardView extends TextFileView {
 	private openCardMenu(cardId: string): void {
 		const card = this.currentCard(cardId);
 		if (!card || !this.board) return;
+		this.selectedId = cardId;
 		const links = this.board.arrows.filter((arrow) => arrow.from === cardId || arrow.to === cardId).length;
 		this.openSheet(card.title || 'Card', (body, close) => {
 			this.menuButton(body, 'Color', 'Choose a swatch', () => {
@@ -755,15 +828,12 @@ export class BoardView extends TextFileView {
 				this.openColorMenu(cardId);
 			});
 			this.menuButton(body, 'Duplicate', 'Make a copy of this card', () => {
-				if (!this.board) return;
-				this.board = duplicateCard(this.board, cardId, randomIdGenerator());
-				this.touch(true, true);
 				close();
+				this.duplicateCardById(cardId);
 			});
 			this.menuButton(body, 'Connect', 'Then tap the card it should point to', () => {
-				this.connectFrom = cardId;
 				close();
-				this.render();
+				this.beginConnect(cardId);
 			});
 			if (links > 0) {
 				this.menuButton(body, 'Remove connections', `${links} line${links === 1 ? '' : 's'}`, () => {
@@ -842,6 +912,7 @@ export class BoardView extends TextFileView {
 				if (!this.board) return;
 				this.board = removeCard(this.board, cardId);
 				if (this.connectFrom === cardId) this.connectFrom = null;
+				if (this.selectedId === cardId) this.selectedId = null;
 				this.touch(true, true);
 				close();
 			});
@@ -923,6 +994,73 @@ export class BoardView extends TextFileView {
 		this.touch(false, true);
 	}
 
+	private canEdit(): boolean {
+		return !!this.board && !this.brokenRaw;
+	}
+
+	private canUseViewport(): boolean {
+		return this.canEdit() && !!this.viewportEl;
+	}
+
+	private hasSelection(): boolean {
+		return !!this.board && !!this.selectedId && !!getCard(this.board, this.selectedId);
+	}
+
+	private canGoBack(): boolean {
+		return this.plugin.getNav(this.leafKey()).stack.length > 0;
+	}
+
+	private typingInBoard(): boolean {
+		try {
+			const active = document.activeElement;
+			if (!(active instanceof HTMLElement) || !this.root?.contains(active)) return false;
+			return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active.isContentEditable;
+		} catch {
+			return false;
+		}
+	}
+
+	private goBack(): void {
+		const nav = this.plugin.getNav(this.leafKey());
+		if (nav.stack.length === 0) return;
+		void this.goTo(nav.stack.length - 1);
+	}
+
+	private beginConnect(cardId: string | null = this.selectedId): void {
+		if (!this.canEdit() || !cardId || !this.board || !getCard(this.board, cardId)) return;
+		this.selectedId = cardId;
+		this.connectFrom = cardId;
+		this.render();
+	}
+
+	private deleteSelected(): void {
+		if (!this.hasSelection() || !this.selectedId || !this.canEdit()) return;
+		this.confirmDelete(this.selectedId);
+	}
+
+	private duplicateSelected(): void {
+		if (!this.hasSelection() || !this.selectedId) return;
+		this.duplicateCardById(this.selectedId);
+	}
+
+	private duplicateCardById(cardId: string): void {
+		if (!this.board || !this.canEdit()) return;
+		const before = new Set(this.board.cards.map((card) => card.id));
+		const next = duplicateCard(this.board, cardId, randomIdGenerator());
+		if (next === this.board) return;
+		this.board = next;
+		const added = next.cards.find((card) => !before.has(card.id));
+		if (added) this.selectedId = added.id;
+		this.touch(true, true);
+	}
+
+	private selectFromControl(el: HTMLElement): void {
+		const card = el.closest('[data-card-id]');
+		if (!(card instanceof HTMLElement) || !card.dataset.cardId) return;
+		this.selectedId = card.dataset.cardId;
+		this.paint();
+	}
+
 	private imageSource(card: Card): string | null {
 		if (card.imagePath) {
 			const file = this.app.vault.getAbstractFileByPath(normalizePath(card.imagePath));
@@ -953,10 +1091,11 @@ export class BoardView extends TextFileView {
 	private hitFromEvent(event: PointerEvent): { cardId?: string; interactive: boolean } {
 		const target = event.target;
 		if (!(target instanceof Element)) return { interactive: false };
-		if (target.closest('button, input, textarea, a, label')) return { interactive: true };
 		const card = target.closest('[data-card-id]');
-		if (!(card instanceof HTMLElement)) return { interactive: false };
-		return { cardId: card.dataset.cardId, interactive: false };
+		const cardId = card instanceof HTMLElement ? card.dataset.cardId : undefined;
+		if (target.closest('button, input, textarea, a, label')) return { cardId, interactive: true };
+		if (!cardId) return { interactive: false };
+		return { cardId, interactive: false };
 	}
 
 	private localPoint(event: PointerEvent): { x: number; y: number } {
@@ -1114,7 +1253,10 @@ export class BoardView extends TextFileView {
 
 	/** Keep the press on a control from also dragging the board. */
 	private hold(el: HTMLElement, onClick: () => void): void {
-		el.addEventListener('pointerdown', (event) => event.stopPropagation());
+		el.addEventListener('pointerdown', (event) => {
+			event.stopPropagation();
+			this.selectFromControl(el);
+		});
 		el.addEventListener('click', (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -1123,7 +1265,10 @@ export class BoardView extends TextFileView {
 	}
 
 	private keepTyping(el: HTMLElement): void {
-		el.addEventListener('pointerdown', (event) => event.stopPropagation());
+		el.addEventListener('pointerdown', (event) => {
+			event.stopPropagation();
+			this.selectFromControl(el);
+		});
 		el.addEventListener('keydown', (event) => event.stopPropagation());
 	}
 

@@ -7,6 +7,7 @@ import { ensureFolder } from './vault';
 import { BoardView, VIEW_TYPE_BOARD } from './view';
 import { CreateBoardModal, FilePickModal, type TemplateChoice } from './modals';
 import { emptyNav, type BoardsHost, type NavState } from './host';
+import { BOARD_COMMANDS } from './hotkeys';
 
 export default class VaultBoardsPlugin extends Plugin implements BoardsHost {
 	settings: VaultBoardsSettings = { ...DEFAULT_SETTINGS };
@@ -20,30 +21,35 @@ export default class VaultBoardsPlugin extends Plugin implements BoardsHost {
 		this.addRibbonIcon('columns', 'New board', () => {
 			this.openCreateModal();
 		});
-		this.addCommand({
-			id: 'new-board',
-			name: 'New board',
-			callback: () => this.openCreateModal(),
-		});
-		this.addCommand({
-			id: 'open-board',
-			name: 'Open board',
-			callback: () => this.openBoardPicker(),
-		});
-		this.addCommand({
-			id: 'save-board-as-template',
-			name: 'Save current board as a template',
-			checkCallback: (checking) => {
-				const view = this.app.workspace.getActiveViewOfType(BoardView);
-				if (!view) return false;
-				if (!checking) view.promptSaveTemplate();
-				return true;
-			},
-		});
+		this.registerBoardCommands();
 		this.addSettingTab(new VaultBoardsSettingTab(this.app, this));
 	}
 
 	onunload(): void {}
+
+	private registerBoardCommands(): void {
+		for (const command of BOARD_COMMANDS) {
+			this.addCommand({
+				id: command.id,
+				name: command.name,
+				checkCallback: (checking) => {
+					if (command.scope === 'global') {
+						if (!checking) this.runGlobalCommand(command.id);
+						return true;
+					}
+					const view = this.app.workspace.getActiveViewOfType(BoardView);
+					if (!view || !view.commandEnabled(command.scope)) return false;
+					if (!checking) view.runCommand(command.id);
+					return true;
+				},
+			});
+		}
+	}
+
+	private runGlobalCommand(id: string): void {
+		if (id === 'new-board') this.openCreateModal();
+		else if (id === 'open-board') this.openBoardPicker();
+	}
 
 	async loadSettings(): Promise<void> {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData()) as VaultBoardsSettings;

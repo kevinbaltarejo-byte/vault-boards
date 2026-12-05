@@ -67,10 +67,16 @@ BRAT uses the GitHub release assets, or the `main.js`, `manifest.json`, and `sty
 - **Add** inserts a text card, to-do, vault note, color swatch, image, nested board, or column.
 - **One finger** on a card drags it. Drag into a column to stack it; drag out to place it freely. A small movement still counts as a tap.
 - **One finger** on empty board pans. **Two fingers** pan and pinch-zoom. **Fit** frames every card. **−** and **+** zoom around the center of the screen.
-- **Long-press** a card, or tap **Menu** on the card, for color, duplicate, connect, and delete. Buttons are at least 44px.
+- **Tap** a card to select it (accent outline). Tap empty board to clear the selection. **Long-press** a card, or tap **Menu**, for color, duplicate, connect, and delete. Buttons are at least 44px.
 - Tap a **nested board** card (or **Open board**) to go inside. **Back** and the breadcrumbs return to the parent. Each nested board is its own `.board` file.
 - Tap a **vault note** card to open that note.
 - **More → Save as template** writes a copy into `Boards/Templates`. The next **New board** lists it next to the built-in templates: blank, mood board, project plan, character board, and study board.
+
+## Keyboard
+
+With a physical keyboard, the same actions are commands: add a text card, to-do, vault note, color swatch, image, nested board, or column; connect, delete, or duplicate the selected card; zoom in, zoom out, fit; back to the parent board; new board; open board; save as template. Board actions are active only while a board is focused. Delete, duplicate, and connect need a selected card, and they stay quiet while you are typing in a card. Back is active only when a parent board is on the trail.
+
+No hotkey is assigned by default, so they do not clash with Obsidian shortcuts such as the command palette or quick switcher. Assign them in **Settings → Community plugins → Vault Boards → Hotkeys**. Each **Set hotkey** button opens Obsidian’s Hotkeys tab filtered to that command. On a phone, use the command palette or the on-screen toolbar, Add sheet, and card menu instead.
 
 Built-in templates:
 
@@ -110,7 +116,7 @@ npm run build
 
 `npm run build` typechecks, bundles `main.js` with esbuild, and refreshes `release/` plus `release/vault-boards.zip`. The root `main.js` is a build output and is gitignored. Commit the `release/` copies so a phone can install without a computer.
 
-`npm test` covers the board model, column placement, templates, nested-board paths, and the touch gesture math. It does not launch the Obsidian mobile app.
+`npm test` covers the board model, column placement, templates, nested-board paths, the touch gesture math, and the hotkey command list. It does not launch the Obsidian mobile app.
 
 ## Mobile limitations
 

@@ -1,4 +1,5 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, Notice, Platform, PluginSettingTab, Setting } from 'obsidian';
+import { BOARD_COMMANDS, formatHotkeyList, obsidianCommandId, openHotkeysTab, readCommandHotkeys, type HotkeySettingsHost } from './hotkeys';
 import type VaultBoardsPlugin from './main';
 
 export interface VaultBoardsSettings {
@@ -45,5 +46,43 @@ export class VaultBoardsSettingTab extends PluginSettingTab {
 					this.plugin.settings.templatesFolder = value.trim() || DEFAULT_SETTINGS.templatesFolder;
 					await this.plugin.saveSettings();
 				}));
+
+		containerEl.createEl('h3', { text: 'Hotkeys' });
+		const note = containerEl.createEl('p', { cls: 'vault-boards-hotkey-note' });
+		note.setText('Hotkeys need a physical keyboard. Nothing is assigned by default, so these do not replace Obsidian’s own shortcuts. Every action is also in the command palette, and on a phone it is on the board toolbar, the Add sheet, or the card menu.');
+
+		const pluginId = this.plugin.manifest?.id || 'vault-boards';
+		for (const command of BOARD_COMMANDS) {
+			const assigned = this.hotkeyLabel(obsidianCommandId(pluginId, command.id));
+			new Setting(containerEl)
+				.setName(command.name)
+				.setDesc(assigned ? `${command.detail}. Current hotkey: ${assigned}` : `${command.detail}. No hotkey assigned.`)
+				.addButton((button) => button
+					.setButtonText('Set hotkey')
+					.setTooltip(`Open Hotkeys filtered to ${command.name}`)
+					.onClick(() => {
+						this.openHotkeys(command.name);
+					}));
+		}
+	}
+
+	private hotkeyLabel(commandId: string): string {
+		try {
+			return formatHotkeyList(readCommandHotkeys(this.app, commandId), Platform.isMacOS);
+		} catch {
+			return '';
+		}
+	}
+
+	private openHotkeys(query: string): void {
+		let opened = false;
+		try {
+			opened = openHotkeysTab(this.app as unknown as HotkeySettingsHost, query);
+		} catch {
+			opened = false;
+		}
+		if (!opened) {
+			new Notice('Open Settings → Hotkeys and search for Vault Boards.');
+		}
 	}
 }
