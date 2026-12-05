@@ -1,0 +1,10 @@
+{
+	"id": "vault-boards",
+	"name": "Vault Boards",
+	"version": "1.0.0",
+	"minAppVersion": "1.4.0",
+	"description": "Milanote-style boards with nesting, to-dos, columns, mood images, and templates. Made for phones.",
+	"author": "nadine-baltarejo",
+	"authorUrl": "https://origin.cursor.com/git/nadine-baltarejo/tmp-f586a100170f7efa",
+	"isDesktopOnly": false
+}

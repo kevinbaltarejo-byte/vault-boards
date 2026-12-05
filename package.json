@@ -1,0 +1,26 @@
+{
+	"name": "vault-boards",
+	"version": "1.0.0",
+	"description": "Milanote-style visual boards for Obsidian, built for phones.",
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && node scripts/release.mjs",
+		"test": "node scripts/test.mjs",
+		"version": "node version-bump.mjs && git add manifest.json versions.json"
+	},
+	"keywords": [
+		"obsidian",
+		"plugin",
+		"boards",
+		"mobile"
+	],
+	"license": "0BSD",
+	"devDependencies": {
+		"@types/node": "^22.15.17",
+		"esbuild": "0.25.5",
+		"obsidian": "latest",
+		"typescript": "^5.8.3"
+	}
+}

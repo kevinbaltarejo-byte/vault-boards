@@ -1,0 +1,28 @@
+# vscode
+.vscode
+
+# IntelliJ
+*.iml
+.idea
+
+# npm
+node_modules
+
+# Compiled plugin at the repo root. The phone install copy lives in release/.
+main.js
+!release/main.js
+
+# Sourcemaps
+*.map
+
+# obsidian
+data.json
+
+# Test bundle
+tests-dist
+
+# Release staging
+release/staging
+
+# macOS
+.DS_Store
